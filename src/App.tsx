@@ -66,7 +66,7 @@ export default function App() {
           <SoundManager />
           <Cursor />
           <SystemBar />
-          <Navbar />
+          <Navbar  />
           <Suspense fallback={null}>
             <Chatbot />
           </Suspense>
