@@ -1,148 +1,410 @@
-import { useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
-import { Terminal } from 'lucide-react';
+import {
+  Terminal,
+  Mail,
+  Phone,
+  Linkedin,
+  Github,
+  Download,
+  SendHorizontal,
+} from 'lucide-react';
 import { soundEngine } from '../../lib/sounds';
+import {
+  CONTACT_LINKS,
+  RESUME_FILE_NAME,
+  RESUME_URL,
+} from '../../lib/siteContent';
+import {
+  buildMailtoLink,
+  downloadFile,
+  openExternalLink,
+  scrollToSection,
+} from '../../lib/utils';
+
+type HistoryLine = {
+  type: 'input' | 'output';
+  text: string;
+};
+
+type FormState = {
+  name: string;
+  email: string;
+  message: string;
+};
+
+const INITIAL_HISTORY: HistoryLine[] = [
+  { type: 'output', text: 'KUNJ_OS COMMUNICATION PROTOCOL INITIATED.' },
+  {
+    type: 'output',
+    text: 'Commands available: help, email, github, linkedin, resume, blog, projects, phone, clear',
+  },
+];
+
+const QUICK_COMMANDS = ['help', 'resume', 'projects', 'blog', 'linkedin'] as const;
 
 export default function Contact() {
   const [input, setInput] = useState('');
-  const [history, setHistory] = useState<{ type: 'input' | 'output', text: string }[]>([
-    { type: 'output', text: 'KUNJ_OS COMMUNICATION PROTOCOL INITIATED.' },
-    { type: 'output', text: 'Type "help" for available commands or enter your message directly.' }
-  ]);
+  const [history, setHistory] = useState<HistoryLine[]>(INITIAL_HISTORY);
+  const [formState, setFormState] = useState<FormState>({
+    name: '',
+    email: '',
+    message: '',
+  });
+  const [transmissionStatus, setTransmissionStatus] = useState(
+    'Use the form or terminal commands to open a direct contact action.'
+  );
+  const terminalBodyRef = useRef<HTMLDivElement>(null);
 
-  const handleCommand = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' && input.trim()) {
-      soundEngine.playSubmit();
-      const newHistory = [...history, { type: 'input' as const, text: input }];
-      
-      let response = '';
-      const cmd = input.trim().toLowerCase();
-      
-      if (cmd === 'help') {
-        response = 'Available commands: help, clear, email, github, linkedin';
-      } else if (cmd === 'clear') {
-        setHistory([]);
-        setInput('');
-        return;
-      } else if (cmd === 'email') {
-        response = 'Opening secure channel to: kunj.ghevariya@gmail.com';
-        setTimeout(() => window.location.href = 'mailto:kunj.ghevariya@gmail.com', 1000);
-      } else if (cmd === 'github') {
-        response = 'Redirecting to GitHub...';
-      } else if (cmd === 'linkedin') {
-        response = 'Redirecting to LinkedIn...';
-      } else {
-        response = `Message logged. Awaiting transmission... [Simulation only]`;
-      }
+  useEffect(() => {
+    const element = terminalBodyRef.current;
+    if (element) {
+      element.scrollTop = element.scrollHeight;
+    }
+  }, [history]);
 
-      setHistory([...newHistory, { type: 'output', text: response }]);
+  const pushHistory = (...entries: HistoryLine[]) => {
+    setHistory((currentHistory) => [...currentHistory, ...entries]);
+  };
+
+  const handleCommand = (rawInput: string) => {
+    const trimmedInput = rawInput.trim();
+    if (!trimmedInput) {
+      return;
+    }
+
+    soundEngine.playSubmit();
+    const command = trimmedInput.toLowerCase();
+    pushHistory({ type: 'input', text: trimmedInput });
+
+    if (command === 'help') {
+      pushHistory({
+        type: 'output',
+        text: 'Available commands: help, email, github, linkedin, resume, blog, projects, phone, clear',
+      });
+      return;
+    }
+
+    if (command === 'clear') {
+      setHistory(INITIAL_HISTORY);
+      return;
+    }
+
+    if (command === 'email') {
+      pushHistory({
+        type: 'output',
+        text: `Opening secure channel to ${CONTACT_LINKS.email}`,
+      });
+      openExternalLink(CONTACT_LINKS.emailUrl, '_self');
+      return;
+    }
+
+    if (command === 'github') {
+      pushHistory({ type: 'output', text: 'Opening GitHub profile in a new tab.' });
+      openExternalLink(CONTACT_LINKS.github);
+      return;
+    }
+
+    if (command === 'linkedin') {
+      pushHistory({ type: 'output', text: 'Opening LinkedIn profile in a new tab.' });
+      openExternalLink(CONTACT_LINKS.linkedin);
+      return;
+    }
+
+    if (command === 'resume') {
+      pushHistory({ type: 'output', text: 'Starting direct resume download.' });
+      downloadFile(RESUME_URL, RESUME_FILE_NAME);
+      return;
+    }
+
+    if (command === 'blog' || command === 'projects') {
+      pushHistory({
+        type: 'output',
+        text: `Navigating to the ${command} section.`,
+      });
+      scrollToSection(command);
+      return;
+    }
+
+    if (command === 'phone') {
+      pushHistory({
+        type: 'output',
+        text: `Opening phone dial action for ${CONTACT_LINKS.phoneDisplay}.`,
+      });
+      openExternalLink(CONTACT_LINKS.phoneUrl, '_self');
+      return;
+    }
+
+    const draftLink = buildMailtoLink({
+      to: CONTACT_LINKS.email,
+      subject: 'Portfolio Inquiry from Website Visitor',
+      body: `Message sent from KUNJ_OS terminal:\n\n${trimmedInput}`,
+    });
+
+    pushHistory({
+      type: 'output',
+      text: 'Drafting a direct email transmission with your message.',
+    });
+    openExternalLink(draftLink, '_self');
+  };
+
+  const handleTerminalSubmit = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && input.trim()) {
+      handleCommand(input);
       setInput('');
     }
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleFormSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
     soundEngine.playSubmit();
+
+    const subject = `Portfolio Inquiry from ${formState.name}`;
+    const body = [
+      `Name: ${formState.name}`,
+      `Email: ${formState.email}`,
+      '',
+      formState.message,
+    ].join('\n');
+
+    const mailtoLink = buildMailtoLink({
+      to: CONTACT_LINKS.email,
+      subject,
+      body,
+    });
+
+    setTransmissionStatus(
+      `Opening your email client with a ready-to-send draft for ${CONTACT_LINKS.email}.`
+    );
+    openExternalLink(mailtoLink, '_self');
   };
 
   return (
-    <section id="contact" className="relative min-h-screen py-24 z-10 flex flex-col justify-center">
-      <div className="max-w-4xl mx-auto px-6 w-full">
-        <div className="flex items-center gap-4 mb-12">
-          <div className="w-12 h-[1px] bg-cyan-400" />
-          <h2 className="text-cyan-400 font-mono tracking-widest uppercase text-sm">System.Comms</h2>
+    <section id="contact" className="relative z-10 flex min-h-screen flex-col justify-center py-24">
+      <div className="mx-auto w-full max-w-6xl px-6">
+        <div className="mb-12 flex items-center gap-4">
+          <div className="h-[1px] w-12 bg-cyan-400" />
+          <h2 className="font-mono text-sm tracking-widest text-cyan-400 uppercase">
+            System.Comms
+          </h2>
         </div>
 
-        <motion.div 
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true }}
-          className="glass-panel rounded-xl overflow-hidden border border-white/10 shadow-2xl"
-        >
-          {/* Terminal Header */}
-          <div className="bg-slate-900 px-4 py-3 border-b border-white/5 flex items-center gap-4">
-            <div className="flex gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-500/80" />
-              <div className="w-3 h-3 rounded-full bg-amber-500/80" />
-              <div className="w-3 h-3 rounded-full bg-green-500/80" />
-            </div>
-            <div className="flex items-center gap-2 text-slate-500 font-mono text-xs">
-              <Terminal size={14} />
-              <span>root@kunj-os:~</span>
-            </div>
-          </div>
-
-          {/* Terminal Body */}
-          <div className="p-6 h-[400px] overflow-y-auto font-mono text-sm flex flex-col gap-2" onClick={() => document.getElementById('terminal-input')?.focus()}>
-            {history.map((line, i) => (
-              <div key={i} className={`${line.type === 'input' ? 'text-cyan-400' : 'text-slate-300'}`}>
-                {line.type === 'input' ? <span className="text-violet-400 mr-2">❯</span> : null}
-                {line.text}
+        <div className="mb-12 grid gap-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]">
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="glass-panel overflow-hidden rounded-[1.75rem] border border-white/10 shadow-2xl"
+          >
+            <div className="flex items-center gap-4 border-b border-white/5 bg-slate-900 px-4 py-3">
+              <div className="flex gap-2">
+                <div className="h-3 w-3 rounded-full bg-red-500/80" />
+                <div className="h-3 w-3 rounded-full bg-amber-500/80" />
+                <div className="h-3 w-3 rounded-full bg-green-500/80" />
               </div>
-            ))}
-            
-            <div className="flex items-center mt-2">
-              <span className="text-violet-400 mr-2">❯</span>
-              <input
-                id="terminal-input"
-                type="text"
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleCommand}
-                className="interactive flex-1 bg-transparent border-none outline-none text-cyan-400 caret-cyan-400"
-                autoComplete="off"
-                spellCheck="false"
-              />
+              <div className="flex items-center gap-2 font-mono text-xs text-slate-500">
+                <Terminal size={14} />
+                <span>root@kunj-os:~ / direct-comms</span>
+              </div>
             </div>
-          </div>
-        </motion.div>
+
+            <div className="border-b border-white/5 px-6 py-4">
+              <div className="flex flex-wrap gap-2">
+                {QUICK_COMMANDS.map((command) => (
+                  <button
+                    key={command}
+                    type="button"
+                    onClick={() => handleCommand(command)}
+                    className="interactive rounded-full border border-white/10 bg-white/5 px-3 py-1.5 font-mono text-[11px] tracking-[0.24em] text-slate-300 uppercase transition-colors hover:border-cyan-400/40 hover:text-white"
+                  >
+                    {command}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div
+              ref={terminalBodyRef}
+              className="flex h-[380px] flex-col gap-2 overflow-y-auto p-6 font-mono text-sm"
+              onClick={() => document.getElementById('terminal-input')?.focus()}
+            >
+              {history.map((line, index) => (
+                <div
+                  key={`${line.text}-${index}`}
+                  className={line.type === 'input' ? 'text-cyan-400' : 'text-slate-300'}
+                >
+                  {line.type === 'input' ? <span className="mr-2 text-violet-400">❯</span> : null}
+                  {line.text}
+                </div>
+              ))}
+
+              <div className="mt-2 flex items-center">
+                <span className="mr-2 text-violet-400">❯</span>
+                <input
+                  id="terminal-input"
+                  type="text"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={handleTerminalSubmit}
+                  className="interactive flex-1 border-none bg-transparent text-cyan-400 caret-cyan-400 outline-none"
+                  autoComplete="off"
+                  spellCheck="false"
+                  placeholder='Type "help" or send a message draft'
+                />
+              </div>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.08 }}
+            className="glass-panel rounded-[1.75rem] border border-white/10 p-6 md:p-8"
+          >
+            <div className="mb-6">
+              <h3 className="text-2xl font-bold text-white">Direct Transmission</h3>
+              <p className="mt-3 text-sm leading-relaxed text-slate-400 md:text-base">
+                Send a ready-to-edit email draft with your message, or use the quick actions for
+                resume download and profile links.
+              </p>
+            </div>
+
+            <form className="space-y-4" onSubmit={handleFormSubmit}>
+              <div>
+                <input
+                  type="text"
+                  value={formState.name}
+                  onChange={(event) =>
+                    setFormState((current) => ({ ...current, name: event.target.value }))
+                  }
+                  placeholder="Name"
+                  required
+                  className="interactive w-full rounded-lg border border-white/10 bg-slate-900/50 px-4 py-3 text-white transition-all focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <input
+                  type="email"
+                  value={formState.email}
+                  onChange={(event) =>
+                    setFormState((current) => ({ ...current, email: event.target.value }))
+                  }
+                  placeholder="Email"
+                  required
+                  className="interactive w-full rounded-lg border border-white/10 bg-slate-900/50 px-4 py-3 text-white transition-all focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <textarea
+                  value={formState.message}
+                  onChange={(event) =>
+                    setFormState((current) => ({ ...current, message: event.target.value }))
+                  }
+                  placeholder="Tell me what you want to build, improve, or collaborate on."
+                  rows={5}
+                  required
+                  className="interactive w-full resize-none rounded-lg border border-white/10 bg-slate-900/50 px-4 py-3 text-white transition-all focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] focus:outline-none"
+                />
+              </div>
+              <button className="interactive group flex w-full items-center justify-center gap-2 rounded-lg bg-cyan-500 py-3 font-bold text-slate-950 transition-colors hover:bg-cyan-400">
+                Send Message
+                <SendHorizontal className="h-4 w-4 transition-transform group-hover:translate-x-1 group-hover:-translate-y-0.5" />
+              </button>
+            </form>
+
+            <div className="mt-4 rounded-2xl border border-cyan-400/15 bg-cyan-400/5 px-4 py-3 text-sm text-cyan-100/90">
+              {transmissionStatus}
+            </div>
+
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => downloadFile(RESUME_URL, RESUME_FILE_NAME)}
+                className="interactive flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+              >
+                <Download size={16} />
+                Download Resume
+              </button>
+              <a
+                href={CONTACT_LINKS.linkedin}
+                target="_blank"
+                rel="noreferrer"
+                className="interactive flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-slate-200 transition-colors hover:border-white/30 hover:text-white"
+              >
+                <Linkedin size={16} />
+                Open LinkedIn
+              </a>
+            </div>
+          </motion.div>
+        </div>
 
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          transition={{ delay: 0.2 }}
-          className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-6"
+          transition={{ delay: 0.16 }}
+          className="grid grid-cols-1 gap-6 md:grid-cols-4"
         >
-          <div className="glass-panel p-6 rounded-xl border border-white/10">
-            <h3 className="text-xl font-bold text-white mb-4">Direct Transmission</h3>
-            <form className="space-y-4" onSubmit={handleFormSubmit}>
-              <div>
-                <input type="text" placeholder="Name" className="interactive w-full bg-slate-900/50 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] transition-all" />
-              </div>
-              <div>
-                <input type="email" placeholder="Email" className="interactive w-full bg-slate-900/50 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] transition-all" />
-              </div>
-              <div>
-                <textarea placeholder="Message" rows={4} className="interactive w-full bg-slate-900/50 border border-white/10 rounded-lg px-4 py-3 text-white focus:outline-none focus:border-cyan-400/50 focus:shadow-[0_0_15px_rgba(34,211,238,0.2)] transition-all resize-none" />
-              </div>
-              <button className="interactive w-full py-3 bg-cyan-500 text-slate-950 font-bold rounded-lg hover:bg-cyan-400 transition-colors flex items-center justify-center gap-2 group">
-                Send Message
-                <svg className="w-4 h-4 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
-                </svg>
-              </button>
-            </form>
-          </div>
-          <div className="glass-panel p-6 rounded-xl border border-white/10 flex flex-col justify-center items-center text-center">
-             <div className="w-16 h-16 rounded-full bg-cyan-400/10 flex items-center justify-center text-cyan-400 mb-4">
-                <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-             </div>
-             <h3 className="text-xl font-bold text-white mb-4">Contact Info</h3>
-             <div className="space-y-3 text-sm text-slate-400 mb-6 flex flex-col items-center">
-               <p className="flex items-center gap-2"><span className="text-cyan-400">📞</span> +91 8200278209</p>
-               <p className="flex items-center gap-2"><span className="text-cyan-400">✉️</span> kunj.ghevariya@gmail.com</p>
-               <p className="flex items-center gap-2"><span className="text-cyan-400">🔗</span> <a href="https://linkedin.com/in/kunjghevariya" target="_blank" rel="noreferrer" className="hover:text-cyan-400 transition-colors">linkedin.com/in/kunjghevariya</a></p>
-               <p className="flex items-center gap-2"><span className="text-cyan-400">🔗</span> <a href="https://github.com/Kunjghevariya" target="_blank" rel="noreferrer" className="hover:text-cyan-400 transition-colors">github.com/Kunjghevariya</a></p>
-             </div>
-             <a href="mailto:kunj.ghevariya@gmail.com" className="interactive px-6 py-2 rounded-full border border-cyan-400/50 text-cyan-400 hover:bg-cyan-400/10 transition-colors">
-               Initialize Connection
-             </a>
-          </div>
+          <ContactCard
+            icon={<Phone size={18} />}
+            label="Phone"
+            value={CONTACT_LINKS.phoneDisplay}
+            href={CONTACT_LINKS.phoneUrl}
+          />
+          <ContactCard
+            icon={<Mail size={18} />}
+            label="Email"
+            value={CONTACT_LINKS.email}
+            href={CONTACT_LINKS.emailUrl}
+          />
+          <ContactCard
+            icon={<Linkedin size={18} />}
+            label="LinkedIn"
+            value="linkedin.com/in/kunjghevariya"
+            href={CONTACT_LINKS.linkedin}
+            external
+          />
+          <ContactCard
+            icon={<Github size={18} />}
+            label="GitHub"
+            value="github.com/Kunjghevariya"
+            href={CONTACT_LINKS.github}
+            external
+          />
         </motion.div>
       </div>
     </section>
+  );
+}
+
+function ContactCard({
+  icon,
+  label,
+  value,
+  href,
+  external = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  href: string;
+  external?: boolean;
+}) {
+  return (
+    <a
+      href={href}
+      target={external ? '_blank' : undefined}
+      rel={external ? 'noreferrer' : undefined}
+      className="glass-panel rounded-2xl border border-white/10 p-5 transition-colors hover:border-cyan-400/30"
+    >
+      <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-cyan-400/10 text-cyan-400">
+        {icon}
+      </div>
+      <div className="font-mono text-[11px] tracking-[0.24em] text-slate-500 uppercase">
+        {label}
+      </div>
+      <div className="mt-2 text-sm leading-relaxed text-slate-200">{value}</div>
+    </a>
   );
 }

@@ -54,18 +54,21 @@ export default function SoundManager() {
     document.addEventListener('mousedown', handleMouseDown);
 
     const announcedSections = new Set<string>();
-    const observer = new IntersectionObserver((entries) => {
-      entries.forEach(entry => {
-        const sectionId = (entry.target as HTMLElement).id;
-        if (entry.isIntersecting && sectionId && !announcedSections.has(sectionId)) {
-          announcedSections.add(sectionId);
-          soundEngine.playTransition();
-        }
-      });
-    }, { threshold: 0.35 });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          const sectionId = (entry.target as HTMLElement).id;
+          if (entry.isIntersecting && sectionId && !announcedSections.has(sectionId)) {
+            announcedSections.add(sectionId);
+            soundEngine.playTransition();
+          }
+        });
+      },
+      { threshold: 0.35 }
+    );
 
     const timeout = setTimeout(() => {
-      document.querySelectorAll('section').forEach(s => observer.observe(s));
+      document.querySelectorAll('section').forEach((s) => observer.observe(s));
     }, 2000);
 
     return () => {

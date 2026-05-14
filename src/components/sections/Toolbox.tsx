@@ -63,39 +63,44 @@ export default function Toolbox() {
   });
 
   return (
-    <section id="toolbox" className="relative min-h-screen py-24 z-10">
-      <div className="max-w-7xl mx-auto px-6 w-full">
-        <div className="flex flex-col gap-5 mb-16 md:flex-row md:items-end md:justify-between">
+    <section id="toolbox" className="relative z-10 min-h-screen py-24">
+      <div className="mx-auto w-full max-w-7xl px-6">
+        <div className="mb-16 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <div className="flex items-center gap-4 mb-5">
-              <div className="w-12 h-[1px] bg-cyan-400" />
-              <h2 className="text-cyan-400 font-mono tracking-widest uppercase text-sm">Developer.Toolbox</h2>
+            <div className="mb-5 flex items-center gap-4">
+              <div className="h-[1px] w-12 bg-cyan-400" />
+              <h2 className="font-mono text-sm tracking-widest text-cyan-400 uppercase">
+                Developer.Toolbox
+              </h2>
             </div>
-            <h3 className="text-4xl md:text-5xl font-display font-bold text-white">
+            <h3 className="font-display text-4xl font-bold text-white md:text-5xl">
               Production-ready stack
-              <span className="block text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-500">
+              <span className="block bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-500 bg-clip-text text-transparent">
                 across frontend, backend, AI, and real-time systems
               </span>
             </h3>
           </div>
-          <p className="max-w-xl text-slate-400 text-base md:text-lg">
-            A practical toolset for building polished products, scalable services, and collaborative engineering workflows.
+          <p className="max-w-xl text-base text-slate-400 md:text-lg">
+            A practical toolset for building polished products, scalable services, and collaborative
+            engineering workflows.
           </p>
         </div>
 
-        <div ref={ref} className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+        <div ref={ref} className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
           {SKILL_CATEGORIES.map((category, idx) => (
             <motion.div
               key={category.title}
               initial={{ opacity: 0, y: 50 }}
               animate={inView ? { opacity: 1, y: 0 } : { opacity: 0, y: 50 }}
               transition={{ duration: 0.6, delay: idx * 0.14 }}
-              className={`glass-panel rounded-2xl p-8 border ${category.borderColor} relative overflow-hidden group min-h-[320px]`}
+              className={`glass-panel rounded-2xl border p-8 ${category.borderColor} group relative min-h-[320px] overflow-hidden`}
             >
-              <div className={`absolute inset-0 bg-gradient-to-br ${category.color} opacity-50 group-hover:opacity-100 transition-opacity duration-500`} />
+              <div
+                className={`absolute inset-0 bg-gradient-to-br ${category.color} opacity-50 transition-opacity duration-500 group-hover:opacity-100`}
+              />
 
               <div className="relative z-10">
-                <h3 className={`text-xl font-display font-bold mb-6 ${category.textColor}`}>
+                <h3 className={`font-display mb-6 text-xl font-bold ${category.textColor}`}>
                   {category.title}
                 </h3>
 
@@ -117,7 +122,7 @@ export default function Toolbox() {
           ))}
         </div>
 
-        <div className="mt-24 relative h-32 w-full overflow-hidden border-y border-white/5 flex items-center justify-between gap-4 px-3 md:px-8">
+        <div className="relative mt-24 flex h-32 w-full items-center justify-between gap-4 overflow-hidden border-y border-white/5 px-3 md:px-8">
           <div className="absolute inset-0 bg-[linear-gradient(90deg,transparent_0%,rgba(34,211,238,0.05)_50%,transparent_100%)]" />
           {Array.from({ length: 7 }).map((_, index) => (
             <motion.div

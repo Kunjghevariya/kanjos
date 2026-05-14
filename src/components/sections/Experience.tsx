@@ -1,34 +1,21 @@
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { BriefcaseBusiness, GraduationCap, BadgeCheck } from 'lucide-react';
+import { EXPERIENCE_TIMELINE } from '../../lib/siteContent';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const EXPERIENCES = [
-  { 
-    year: 'June 2023 - May 2027', 
-    title: 'B.Tech - Computer Engineering', 
-    company: 'P. P. Savani University, Surat, Gujarat', 
-    desc: 'Relevant Coursework: Data Structures, Algorithms, Operating Systems, Networking, Software Engineering, Data Systems, IoT.',
-    color: 'border-cyan-400',
-    glow: 'shadow-[0_0_15px_rgba(34,211,238,0.5)]'
-  },
-  { 
-    year: '2025', 
-    title: 'AWS Academy Graduate', 
-    company: 'Amazon Web Services', 
-    desc: 'Machine Learning Foundations, Generative AI Foundations.',
-    color: 'border-violet-400',
-    glow: 'shadow-[0_0_15px_rgba(167,139,250,0.5)]'
-  },
-  { 
-    year: '2023', 
-    title: 'Android App Development Specialization', 
-    company: 'Coursera – Vanderbilt University', 
-    desc: 'Android Components & Architecture.',
-    color: 'border-amber-500',
-    glow: 'shadow-[0_0_15px_rgba(245,158,11,0.5)]'
-  }
+const LABEL_ICONS = {
+  Experience: BriefcaseBusiness,
+  Education: GraduationCap,
+  Certification: BadgeCheck,
+} as const;
+
+const SUMMARY_CARDS = [
+  { label: 'Current Role', value: 'AI + Full Stack Developer' },
+  { label: 'Delivery Zones', value: 'SaaS, AI, Real-Time, IoT' },
+  { label: 'Core Stack', value: 'MERN, Next.js, FastAPI, AWS' },
 ];
 
 export default function Experience() {
@@ -37,7 +24,9 @@ export default function Experience() {
   const itemsRef = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
-    if (!containerRef.current || !lineRef.current) return;
+    if (!containerRef.current || !lineRef.current) {
+      return;
+    }
 
     const lineTween = gsap.fromTo(
       lineRef.current,
@@ -51,28 +40,33 @@ export default function Experience() {
           end: 'bottom center',
           scrub: 1,
         },
-      },
+      }
     );
 
     const itemTweens: gsap.core.Tween[] = [];
-    itemsRef.current.forEach((item, i) => {
-      if (!item) return;
-      const isEven = i % 2 === 0;
+    itemsRef.current.forEach((item, index) => {
+      if (!item) {
+        return;
+      }
+
+      const isEven = index % 2 === 0;
       const tween = gsap.fromTo(
         item,
-        { opacity: 0, x: isEven ? 50 : -50 },
+        { opacity: 0, x: isEven ? 50 : -50, y: 20 },
         {
           opacity: 1,
           x: 0,
-          duration: 1,
+          y: 0,
+          duration: 0.9,
           ease: 'power3.out',
           scrollTrigger: {
             trigger: item,
-            start: 'top 80%',
+            start: 'top 82%',
             toggleActions: 'play none none reverse',
           },
-        },
+        }
       );
+
       itemTweens.push(tween);
     });
 
@@ -87,48 +81,129 @@ export default function Experience() {
   }, []);
 
   return (
-    <section id="experience" className="relative min-h-screen py-24 z-10">
-      <div className="max-w-4xl mx-auto px-6 w-full" ref={containerRef}>
-        <div className="flex items-center gap-4 mb-20">
-          <div className="w-12 h-[1px] bg-violet-400" />
-          <h2 className="text-violet-400 font-mono tracking-widest uppercase text-sm">System.Education_&_Certs</h2>
+    <section id="experience" className="relative z-10 min-h-screen py-24">
+      <div className="mx-auto w-full max-w-6xl px-6" ref={containerRef}>
+        <div className="mb-12 flex items-center gap-4">
+          <div className="h-[1px] w-12 bg-violet-400" />
+          <h2 className="font-mono text-sm tracking-widest text-violet-400 uppercase">
+            System.Experience_Log
+          </h2>
+        </div>
+
+        <div className="mb-16 grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(320px,0.8fr)] lg:items-end">
+          <div>
+            <h3 className="font-display text-4xl font-bold text-white md:text-5xl">
+              From foundations to
+              <span className="block bg-gradient-to-r from-cyan-400 via-violet-400 to-amber-500 bg-clip-text text-transparent">
+                production-ready delivery
+              </span>
+            </h3>
+            <p className="mt-5 max-w-3xl text-base leading-relaxed text-slate-400 md:text-lg">
+              A timeline shaped by full-stack product work, AI systems, cloud deployment, and
+              hands-on building across web, realtime, and IoT applications.
+            </p>
+          </div>
+
+          <div className="grid gap-3">
+            {SUMMARY_CARDS.map((card) => (
+              <div
+                key={card.label}
+                className="rounded-2xl border border-white/10 bg-slate-950/60 px-5 py-4 backdrop-blur-md"
+              >
+                <div className="font-mono text-[11px] tracking-[0.28em] text-slate-500 uppercase">
+                  {card.label}
+                </div>
+                <div className="mt-2 text-base font-medium text-slate-200">{card.value}</div>
+              </div>
+            ))}
+          </div>
         </div>
 
         <div className="relative">
-          {/* Main vertical line */}
-          <div className="absolute left-[15px] md:left-1/2 md:-translate-x-1/2 top-0 bottom-0 w-[2px] bg-white/10" />
-          
-          {/* Animated fill line */}
-          <div 
+          <div className="absolute top-0 bottom-0 left-[15px] w-[2px] bg-white/10 md:left-1/2 md:-translate-x-1/2" />
+
+          <div
             ref={lineRef}
-            className="absolute left-[15px] md:left-1/2 md:-translate-x-1/2 top-0 w-[2px] bg-gradient-to-b from-cyan-400 via-violet-400 to-amber-500 origin-top"
+            className="absolute top-0 left-[15px] w-[2px] origin-top bg-gradient-to-b from-cyan-400 via-violet-400 to-amber-500 md:left-1/2 md:-translate-x-1/2"
           />
 
-          <div className="space-y-24">
-            {EXPERIENCES.map((exp, idx) => {
-              const isEven = idx % 2 === 0;
+          <div className="space-y-12 md:space-y-16">
+            {EXPERIENCE_TIMELINE.map((item, index) => {
+              const isEven = index % 2 === 0;
+              const Icon = LABEL_ICONS[item.label];
+
               return (
-                <div 
-                  key={idx}
-                  ref={(el) => {
-                    itemsRef.current[idx] = el;
+                <div
+                  key={item.id}
+                  ref={(element) => {
+                    itemsRef.current[index] = element;
                   }}
-                  className={`relative flex flex-col md:flex-row items-start ${isEven ? 'md:flex-row-reverse' : ''}`}
+                  className={`relative flex flex-col items-start md:flex-row ${isEven ? 'md:flex-row-reverse' : ''}`}
                 >
-                  {/* Timeline Node */}
-                  <div className="absolute left-[11px] md:left-1/2 md:-translate-x-1/2 w-3 h-3 rounded-full bg-slate-950 border-2 border-white z-10 mt-1.5" />
-                  
-                  {/* Content */}
-                  <div className={`ml-12 md:ml-0 md:w-1/2 ${isEven ? 'md:pl-12' : 'md:pr-12 text-left md:text-right'}`}>
-                    <div className={`glass-panel p-6 rounded-2xl border ${exp.color} ${exp.glow} transition-all duration-300 hover:scale-[1.02]`}>
-                      <span className="inline-block px-3 py-1 rounded-full bg-white/10 text-xs font-mono tracking-widest text-slate-300 mb-4">
-                        {exp.year}
-                      </span>
-                      <h3 className="text-2xl font-display font-bold text-white mb-1">{exp.title}</h3>
-                      <h4 className="text-lg text-slate-400 mb-4">{exp.company}</h4>
-                      <p className="text-slate-300 font-light leading-relaxed">
-                        {exp.desc}
+                  <div
+                    className={`absolute left-[7px] z-10 mt-8 flex h-5 w-5 items-center justify-center rounded-full border border-white/20 bg-slate-950 md:left-1/2 md:-translate-x-1/2`}
+                  >
+                    <div className={`h-2.5 w-2.5 rounded-full ${item.colorClasses.dot}`} />
+                  </div>
+
+                  <div
+                    className={`ml-12 md:ml-0 md:w-1/2 ${isEven ? 'md:pl-12' : 'text-left md:pr-12 md:text-right'}`}
+                  >
+                    <div
+                      className={`glass-panel rounded-[1.75rem] border p-6 md:p-7 ${item.colorClasses.border} ${item.colorClasses.glow} transition-transform duration-300 hover:scale-[1.01]`}
+                    >
+                      <div
+                        className={`mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 font-mono text-[11px] tracking-[0.28em] uppercase ${item.colorClasses.badge}`}
+                      >
+                        <Icon size={14} />
+                        {item.label}
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <span className="inline-flex w-fit rounded-full bg-white/5 px-3 py-1 font-mono text-xs tracking-[0.24em] text-slate-300 uppercase">
+                          {item.period}
+                        </span>
+                        <div>
+                          <h3 className="font-display text-2xl font-bold text-white md:text-3xl">
+                            {item.title}
+                          </h3>
+                          <p className="mt-2 text-lg text-slate-300">{item.organization}</p>
+                          <p className="mt-1 text-sm text-slate-500">{item.meta}</p>
+                        </div>
+                      </div>
+
+                      <p className="mt-5 text-base leading-relaxed text-slate-300">
+                        {item.summary}
                       </p>
+
+                      <div className="mt-6 space-y-3">
+                        {item.highlights.map((highlight) => (
+                          <div
+                            key={highlight}
+                            className="flex items-start gap-3 rounded-2xl border border-white/10 bg-black/20 px-4 py-4 text-left"
+                          >
+                            <span
+                              className={`mt-2 h-2 w-2 rounded-full ${item.colorClasses.dot} shadow-[0_0_10px_rgba(255,255,255,0.18)]`}
+                            />
+                            <span className="text-sm leading-relaxed text-slate-300 md:text-base">
+                              {highlight}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {item.stack?.length ? (
+                        <div className="mt-6 flex flex-wrap gap-2">
+                          {item.stack.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full border border-white/10 bg-slate-900/80 px-3 py-1.5 text-xs text-slate-300"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
                     </div>
                   </div>
                 </div>

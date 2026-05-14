@@ -5,6 +5,8 @@
 
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import Lenis from '@studio-freight/lenis';
+import ErrorBoundary from './components/ErrorBoundary';
+import SkipToContent from './components/SkipToContent';
 import BootSequence from './components/BootSequence';
 import Cursor from './components/Cursor';
 import SystemBar from './components/SystemBar';
@@ -17,7 +19,9 @@ import Skills from './components/sections/Skills';
 import Toolbox from './components/sections/Toolbox';
 import Projects from './components/sections/Projects';
 import Lab from './components/sections/Lab';
+import Blog from './components/sections/Blog';
 import Contact from './components/sections/Contact';
+import { setSmoothScrollController } from './lib/utils';
 
 const Chatbot = lazy(() => import('./components/Chatbot'));
 
@@ -33,14 +37,16 @@ export default function App() {
     }
 
     const lenis = new Lenis({
-      duration: 1.2,
+      duration: 0.95,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
       gestureOrientation: 'vertical',
       smoothWheel: true,
-      wheelMultiplier: 1,
-      touchMultiplier: 2,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.4,
     });
+
+    setSmoothScrollController(lenis);
 
     let rafId = 0;
 
@@ -53,36 +59,49 @@ export default function App() {
 
     return () => {
       cancelAnimationFrame(rafId);
+      setSmoothScrollController(null);
       lenis.destroy();
     };
   }, [bootComplete]);
 
   return (
-    <div className="bg-slate-950 min-h-screen text-slate-200 font-sans selection:bg-cyan-400/30 selection:text-cyan-100 overflow-x-hidden">
-      {!bootComplete && <BootSequence onComplete={handleBootComplete} />}
-      
-      {bootComplete && (
-        <>
-          <SoundManager />
-          <Cursor />
-          <SystemBar />
-          <Navbar  />
-          <Suspense fallback={null}>
-            <Chatbot />
-          </Suspense>
-          
-          <main className="relative">
-            <Hero />
-            <About />
-            <Projects />
-            <Experience />
-            <Skills />
-            <Toolbox />
-            <Lab />
-            <Contact />
-          </main>
-        </>
-      )}
-    </div>
+    <ErrorBoundary>
+      <div className="min-h-screen overflow-x-hidden bg-slate-950 font-sans text-slate-200 selection:bg-cyan-400/30 selection:text-cyan-100">
+        <SkipToContent />
+        {!bootComplete && <BootSequence onComplete={handleBootComplete} />}
+
+        {bootComplete && (
+          <>
+            <SoundManager />
+            <Cursor />
+            <SystemBar />
+            <Navbar />
+            <ErrorBoundary
+              fallback={
+                <div className="flex min-h-[400px] items-center justify-center">
+                  <p className="text-slate-400">Failed to load AI assistant</p>
+                </div>
+              }
+            >
+              <Suspense fallback={null}>
+                <Chatbot />
+              </Suspense>
+            </ErrorBoundary>
+
+            <main id="main-content" className="relative">
+              <Hero />
+              <About />
+              <Projects />
+              <Experience />
+              <Skills />
+              <Toolbox />
+              <Lab />
+              <Blog />
+              <Contact />
+            </main>
+          </>
+        )}
+      </div>
+    </ErrorBoundary>
   );
 }

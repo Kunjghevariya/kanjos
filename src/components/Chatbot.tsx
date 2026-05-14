@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageSquare, X, Send, Bot } from 'lucide-react';
+import { MessageSquare, X, Send, Bot, RotateCcw, Sparkles } from 'lucide-react';
 import {
-  ASSISTANT_SYSTEM_INSTRUCTION,
-  getAssistantFallbackResponse,
+  ASSISTANT_SUGGESTIONS,
+  ASSISTANT_WELCOME_MESSAGE,
+  sendMessageToAssistant,
+  type AssistantConversationMessage,
 } from '../lib/assistant';
 
-type Message = {
+type Message = AssistantConversationMessage & {
   id: string;
-  role: 'user' | 'assistant';
-  text: string;
 };
 
 const INITIAL_MESSAGE: Message = {
   id: 'welcome',
   role: 'assistant',
-  text: 'Hello. I am the KUNJ OS Assistant. Ask me about projects, skills, experience, or contact info.',
+  text: ASSISTANT_WELCOME_MESSAGE,
 };
-const MAX_CONTEXT_MESSAGES = 8;
+
+const STORAGE_KEY = 'kunj-os-assistant-history';
 
 export default function Chatbot() {
   const [isOpen, setIsOpen] = useState(false);
@@ -26,14 +27,39 @@ export default function Chatbot() {
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const messageScrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    scrollToBottom();
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const storedHistory = window.localStorage.getItem(STORAGE_KEY);
+    if (!storedHistory) {
+      return;
+    }
+
+    try {
+      const parsedHistory = JSON.parse(storedHistory) as Message[];
+      if (Array.isArray(parsedHistory) && parsedHistory.length > 0) {
+        setMessages(parsedHistory);
+      }
+    } catch (error) {
+      console.error('Failed to restore assistant history:', error);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(messages.slice(-16)));
   }, [messages]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, isLoading]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -54,29 +80,29 @@ export default function Chatbot() {
     };
   }, [isOpen]);
 
-  const handleSend = async () => {
-    if (!input.trim() || isLoading) return;
+  const sendPrompt = async (messageText: string) => {
+    if (!messageText.trim() || isLoading) {
+      return;
+    }
 
-    const userMsg = input.trim();
-    const conversation = [
-      ...messages,
-      createMessage('user', userMsg),
-    ];
+    const userText = messageText.trim();
+    const userMessage = createMessage('user', userText);
+    const historyBeforeMessage = messages.map(({ role, text }) => ({ role, text }));
 
     setInput('');
-    setMessages(conversation);
+    setMessages((currentMessages) => [...currentMessages, userMessage]);
     setIsLoading(true);
 
     try {
-      const replyText = await getAssistantReply(conversation, userMsg);
-      setMessages((prev) => [...prev, createMessage('assistant', replyText)]);
+      const replyText = await sendMessageToAssistant(userText, historyBeforeMessage);
+      setMessages((currentMessages) => [...currentMessages, createMessage('assistant', replyText)]);
     } catch (error) {
       console.error('Chat error:', error);
-      setMessages((prev) => [
-        ...prev,
+      setMessages((currentMessages) => [
+        ...currentMessages,
         createMessage(
           'assistant',
-          'System error: Unable to connect to neural network. Falling back to local portfolio knowledge.',
+          'System error: Unable to connect right now. Try again or use the contact section for a direct message.'
         ),
       ]);
     } finally {
@@ -84,9 +110,17 @@ export default function Chatbot() {
     }
   };
 
+  const handleReset = () => {
+    setMessages([INITIAL_MESSAGE]);
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(STORAGE_KEY);
+    }
+  };
+
+  const showSuggestions = messages.length <= 2;
+
   return (
     <>
-      {/* Toggle Button */}
       <motion.button
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
@@ -94,88 +128,224 @@ export default function Chatbot() {
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label="Open assistant"
-        className={`interactive fixed bottom-6 right-6 w-14 h-14 rounded-full glass-panel border border-cyan-400/30 flex items-center justify-center text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)] hover:shadow-[0_0_30px_rgba(34,211,238,0.4)] transition-shadow z-40 ${isOpen ? 'hidden' : 'flex'}`}
+        className={`interactive glass-panel fixed right-6 bottom-6 z-40 flex h-14 w-14 items-center justify-center rounded-full border border-cyan-400/30 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.2)] transition-shadow hover:shadow-[0_0_30px_rgba(34,211,238,0.4)] ${isOpen ? 'hidden' : 'flex'}`}
       >
         <MessageSquare size={24} />
       </motion.button>
 
-      {/* Chat Window */}
       <AnimatePresence>
-        {isOpen && (
+        {isOpen ? (
           <motion.div
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            className="fixed bottom-6 right-6 w-80 sm:w-96 h-[500px] max-h-[80vh] glass-panel rounded-2xl border border-white/10 shadow-2xl flex flex-col z-50 overflow-hidden"
+            data-lenis-prevent-wheel
+            onWheelCapture={(event) => {
+              const scroller = messageScrollRef.current;
+              if (!scroller) {
+                return;
+              }
+
+              if (scroller.contains(event.target as Node)) {
+                return;
+              }
+
+              const maxScrollTop = scroller.scrollHeight - scroller.clientHeight;
+              if (maxScrollTop <= 0) {
+                event.preventDefault();
+                return;
+              }
+
+              scroller.scrollTop = Math.max(
+                0,
+                Math.min(maxScrollTop, scroller.scrollTop + event.deltaY)
+              );
+              event.preventDefault();
+            }}
+            className="glass-panel fixed right-6 bottom-6 z-50 flex h-[560px] max-h-[82vh] w-[calc(100vw-3rem)] max-w-[26rem] flex-col overflow-hidden rounded-2xl border border-white/10 shadow-2xl sm:w-[26rem]"
           >
-            {/* Header */}
-            <div className="p-4 border-b border-white/5 bg-slate-900/50 flex items-center justify-between">
-              <div className="flex items-center gap-2 text-cyan-400 font-mono text-sm">
-                <Bot size={18} />
-                <span>{__GEMINI_API_KEY__ ? 'KUNJ_OS.ASSISTANT' : 'KUNJ_OS.ASSISTANT // LOCAL MODE'}</span>
+            <div className="flex items-center justify-between border-b border-white/5 bg-slate-900/60 p-4">
+              <div>
+                <div className="flex items-center gap-2 font-mono text-sm text-cyan-400">
+                  <Bot size={18} />
+                  <span>KUNJ_OS.ASSISTANT</span>
+                </div>
+                <div className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(74,222,128,0.9)]" />
+                  Context-aware portfolio assistant
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsOpen(false)}
-                aria-label="Close assistant"
-                className="interactive text-slate-400 hover:text-white"
-              >
-                <X size={18} />
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleReset}
+                  aria-label="Reset assistant conversation"
+                  className="interactive rounded-full p-2 text-slate-500 transition-colors hover:text-white"
+                >
+                  <RotateCcw size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close assistant"
+                  className="interactive rounded-full p-2 text-slate-400 transition-colors hover:text-white"
+                >
+                  <X size={18} />
+                </button>
+              </div>
             </div>
 
-            {/* Messages */}
-              <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {messages.map((msg) => (
-                  <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                    <div className={`max-w-[80%] p-3 rounded-xl text-sm ${
-                      msg.role === 'user' 
-                        ? 'bg-cyan-500/20 text-cyan-100 border border-cyan-500/30 rounded-tr-none' 
-                        : 'bg-slate-800/50 text-slate-300 border border-white/5 rounded-tl-none'
-                    }`}>
-                      {msg.text}
+            <div
+              ref={messageScrollRef}
+              data-lenis-prevent-wheel
+              className="flex-1 overflow-y-auto overscroll-contain p-4"
+            >
+              {showSuggestions ? (
+                <div className="mb-4 rounded-2xl border border-cyan-400/10 bg-cyan-400/5 p-4">
+                  <div className="mb-3 flex items-center gap-2 font-mono text-xs tracking-[0.28em] text-cyan-300 uppercase">
+                    <Sparkles size={14} />
+                    Suggested prompts
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {ASSISTANT_SUGGESTIONS.map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => sendPrompt(suggestion)}
+                        className="interactive rounded-full border border-white/10 bg-white/5 px-3 py-2 text-left text-xs text-slate-300 transition-colors hover:border-cyan-400/30 hover:text-white"
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="space-y-4">
+                {messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
+                  >
+                    <div
+                      className={`max-w-[86%] rounded-xl p-3 text-sm leading-relaxed whitespace-pre-wrap ${
+                        message.role === 'user'
+                          ? 'rounded-tr-none border border-cyan-500/30 bg-cyan-500/20 text-cyan-100'
+                          : 'rounded-tl-none border border-white/5 bg-slate-800/50 text-slate-300'
+                      }`}
+                    >
+                      <MessageContent text={message.text} />
                     </div>
                   </div>
                 ))}
-              {isLoading && (
-                <div className="flex justify-start">
-                  <div className="bg-slate-800/50 border border-white/5 p-3 rounded-xl rounded-tl-none flex gap-1">
-                    <motion.div animate={{ y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0 }} className="w-2 h-2 bg-cyan-400 rounded-full" />
-                    <motion.div animate={{ y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0.2 }} className="w-2 h-2 bg-cyan-400 rounded-full" />
-                    <motion.div animate={{ y: [0, -5, 0] }} transition={{ repeat: Infinity, duration: 0.6, delay: 0.4 }} className="w-2 h-2 bg-cyan-400 rounded-full" />
+
+                {isLoading ? (
+                  <div className="flex justify-start">
+                    <div className="rounded-xl rounded-tl-none border border-white/5 bg-slate-800/50 p-3">
+                      <div className="mb-2 font-mono text-[11px] tracking-[0.2em] text-slate-500 uppercase">
+                        Thinking
+                      </div>
+                      <div className="flex gap-1">
+                        {[0, 0.2, 0.4].map((delay) => (
+                          <motion.div
+                            key={delay}
+                            animate={{ y: [0, -5, 0] }}
+                            transition={{ repeat: Infinity, duration: 0.6, delay }}
+                            className="h-2 w-2 rounded-full bg-cyan-400"
+                          />
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
+                ) : null}
+                <div ref={messagesEndRef} />
+              </div>
             </div>
 
-            {/* Input */}
-            <div className="p-4 border-t border-white/5 bg-slate-900/50">
+            <div className="border-t border-white/5 bg-slate-900/50 p-4">
+              <div className="mb-3 text-[11px] tracking-[0.2em] text-slate-500 uppercase">
+                Ask about projects, AI work, experience, blog, or resume
+              </div>
               <div className="relative flex items-center">
                 <input
                   ref={inputRef}
                   type="text"
                   value={input}
-                  onChange={(e) => setInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleSend()}
-                  placeholder="Type a command..."
-                  className="interactive w-full bg-slate-950 border border-white/10 rounded-lg pl-4 pr-10 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400/50"
+                  onChange={(event) => setInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      void sendPrompt(input);
+                    }
+                  }}
+                  placeholder="Ask a portfolio question..."
+                  className="interactive w-full rounded-lg border border-white/10 bg-slate-950 py-3 pr-11 pl-4 text-sm text-white placeholder-slate-500 focus:border-cyan-400/50 focus:outline-none"
                 />
-                <button 
+                <button
                   type="button"
-                  onClick={handleSend}
+                  onClick={() => sendPrompt(input)}
                   disabled={isLoading || !input.trim()}
-                  className="interactive absolute right-2 text-cyan-400 hover:text-cyan-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="interactive absolute right-2 rounded-full p-2 text-cyan-400 transition-colors hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Send size={16} />
                 </button>
               </div>
             </div>
           </motion.div>
-        )}
+        ) : null}
       </AnimatePresence>
     </>
   );
+}
+
+function MessageContent({ text }: { text: string }) {
+  const tokens = text.split(
+    /(https?:\/\/[^\s]+|github\.com\/[^\s]+|linkedin\.com\/[^\s]+|\/[A-Za-z0-9_.-]+\.pdf|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,})/gi
+  );
+
+  return (
+    <>
+      {tokens.map((token, index) => {
+        const href = getHrefForToken(token);
+
+        if (!href) {
+          return <span key={`${token}-${index}`}>{token}</span>;
+        }
+
+        return (
+          <a
+            key={`${token}-${index}`}
+            href={href}
+            target={href.startsWith('/') || href.startsWith('mailto:') ? undefined : '_blank'}
+            rel={href.startsWith('/') || href.startsWith('mailto:') ? undefined : 'noreferrer'}
+            className="underline decoration-cyan-400/50 underline-offset-4 transition-colors hover:text-cyan-200"
+          >
+            {token}
+          </a>
+        );
+      })}
+    </>
+  );
+}
+
+function getHrefForToken(token: string) {
+  if (/^https?:\/\//i.test(token)) {
+    return token;
+  }
+
+  if (/^github\.com\//i.test(token) || /^linkedin\.com\//i.test(token)) {
+    return `https://${token}`;
+  }
+
+  if (/^\/[A-Za-z0-9_.-]+\.pdf$/i.test(token)) {
+    return token;
+  }
+
+  if (/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i.test(token)) {
+    return `mailto:${token}`;
+  }
+
+  return '';
 }
 
 function createMessage(role: Message['role'], text: string): Message {
@@ -184,32 +354,4 @@ function createMessage(role: Message['role'], text: string): Message {
     role,
     text,
   };
-}
-
-async function getAssistantReply(messages: Message[], latestUserMessage: string) {
-  if (!__GEMINI_API_KEY__) {
-    return getAssistantFallbackResponse(latestUserMessage);
-  }
-
-  try {
-    const { GoogleGenAI } = await import('@google/genai');
-    const ai = new GoogleGenAI({ apiKey: __GEMINI_API_KEY__ });
-    const transcript = messages
-      .slice(-MAX_CONTEXT_MESSAGES)
-      .map((message) => `${message.role === 'user' ? 'User' : 'Assistant'}: ${message.text}`)
-      .join('\n');
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
-      contents: `${transcript}\nAssistant:`,
-      config: {
-        systemInstruction: ASSISTANT_SYSTEM_INSTRUCTION,
-      },
-    });
-
-    return response.text?.trim() || getAssistantFallbackResponse(latestUserMessage);
-  } catch (error) {
-    console.error('Gemini request failed, falling back to local mode.', error);
-    return getAssistantFallbackResponse(latestUserMessage);
-  }
 }
